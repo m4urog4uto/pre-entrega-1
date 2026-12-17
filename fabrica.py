@@ -24,9 +24,9 @@ from config import settings  # 🆕 v2: para leer LLM_PROVIDER y las keys
 from schemas import ModelResponse
 
 
-def crear_cliente() -> BaseLLMClient:
-    """Mira LLM_PROVIDER en el .env y devuelve el cliente que corresponde."""
-    proveedor = settings.llm_provider  # 🆕 v2: antes siempre era el mock
+def crear_cliente(provider: str | None = None) -> BaseLLMClient:
+    """Mira LLM_PROVIDER en el .env (o el indicado) y devuelve el cliente que corresponde."""
+    proveedor = provider or settings.llm_provider  # 🆕 v2: antes siempre era el mock
 
     if proveedor == "openai":  # 🆕 v2
         if not settings.openai_api_key:  # 🆕 v2: avisa si falta la key
@@ -84,3 +84,31 @@ async def generar_con_reintentos(
 
     print("❌ No hubo respuesta después de varios intentos")  # 🆕 v2
     return None
+
+
+class AsyncLLMManager:
+    """Gestor de proveedores: selecciona el cliente según LLM_PROVIDER y maneja errores."""
+
+    def __init__(self, provider: str | None = None):
+        self.provider = provider or settings.llm_provider
+        self.client = self.get_client(self.provider)
+
+    @staticmethod
+    def get_client(provider: str | None = None) -> BaseLLMClient:
+        """Devuelve el cliente correspondiente al proveedor indicado o al .env."""
+        return crear_cliente(provider)
+
+    async def generate(self, messages, params, intentos: int = 3) -> ModelResponse | None:
+        return await generar_con_reintentos(
+            self.client, messages, params, intentos=intentos
+        )
+
+    async def stream(self, messages, params):
+        try:
+            async with asyncio.timeout(30):
+                async for chunk in self.client.stream(messages, params):
+                    yield chunk
+        except ERRORES_TEMPORALES as error:
+            print(f"\n⚠️  Error temporal en streaming ({type(error).__name__}).")
+        except (openai.APIError, anthropic.APIError) as error:
+            print(f"\n❌ Error del proveedor en streaming: {type(error).__name__}: {error}")

@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod # hace la abstraccion de una interfaz
 from collections.abc import AsyncIterator
 
-from schemas import ChatMessage, GenerationParams, ModelResponde
+from schemas import ChatMessage, GenerationParams, ModelResponse
 
 class BaseLLMClient(ABC):
     """ Todo cliente de LLM tiene que tener estos dos metodos """
@@ -11,7 +11,7 @@ class BaseLLMClient(ABC):
     @abstractmethod
     async def generate( # nos da una respuesta completa de un llm
         self, messages: list[ChatMessage], params: GenerationParams
-    ) -> ModelResponde:
+    ) -> ModelResponse:
         """ Devuelve la respuesta completa de una vez """
 
     @abstractmethod
